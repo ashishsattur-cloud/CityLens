@@ -113,15 +113,23 @@ npm --prefix backend run dev
 npm --prefix frontend run dev
 ```
 
-### 5. Create an administrator account
+### 5. Create the first administrator (one time, through the website)
 
-Public registration always creates a `citizen` account. It cannot set or request an admin role. Create an administrator from the backend command line after configuring MongoDB:
+Public registration always creates a `citizen` account. To create the first administrator through the website, configure a private one-time setup key in `backend/.env`:
 
-```bash
-npm run create-admin -- admin@citylens.local "Use-A-Long-Unique-Password" "CityLens Admin"
+```env
+ADMIN_SETUP_KEY=paste_a_private_random_value_at_least_32_characters_here
 ```
 
-Use the email and password you supplied to sign in at `/login`. Admin status is stored in MongoDB and checked by backend middleware; the frontend cannot grant itself admin access.
+Generate a strong key in PowerShell from the project root:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Copy the generated value into `ADMIN_SETUP_KEY` in `backend/.env`, save the file, and restart the backend. Open `http://localhost:5173/admin-setup` (or choose **First-time administrator setup** from the login page). Enter the admin name, email, a unique password of at least 12 characters, and the setup key. On success, CityLens signs in the new administrator and opens the admin dashboard.
+
+**Security:** Keep `ADMIN_SETUP_KEY` private and never commit or share `backend/.env`. The setup endpoint accepts only the configured key and uses a MongoDB one-time lock, so it can create only the first admin in that database. After setup, use the normal `/login` page for every future admin login. Public registration remains citizen-only. The backend CLI `npm run create-admin -- email password name` remains available for local recovery/maintenance if needed.
 
 ## Features
 
@@ -141,7 +149,7 @@ Use the email and password you supplied to sign in at `/login`. Admin status is 
 - Search reports and filter by status, severity and category; sort by priority or date.
 - Select a report to open an inspector with photo evidence, location map, reporter details, severity factor breakdown, community confirmation count and status history.
 - Update status with an explicit save action and optional remarks; every change is recorded in status history.
-- Admin navigation appears for authenticated administrators. Admin privileges are assigned only through the backend CLI script.
+- Admin navigation appears for authenticated administrators. The first admin is created through a one-time setup form protected by a private server-side setup key; later admin logins use the regular login page.
 
 ### Automatic severity score (0–100)
 
@@ -186,6 +194,7 @@ For local development, uploads are saved under `backend/uploads` and served by t
 | POST | `/api/auth/register` | Public | Register citizen |
 | POST | `/api/auth/login` | Public | Sign in |
 | GET | `/api/auth/me` | Signed in | Current user |
+| POST | `/api/auth/setup-admin` | Public + private setup key; one time only | Create the first administrator |
 | GET | `/api/reports` | Public | Search/filter/list reports |
 | GET | `/api/reports/stats` | Public | Dashboard statistics |
 | POST | `/api/reports` | Public, optional auth | Submit report with photos |

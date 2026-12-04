@@ -12,7 +12,7 @@ export function AuthProvider({ children }) {
     const { data } = await api.post(path, body);
     localStorage.setItem('citylens.token', data.token); localStorage.setItem('citylens.user', JSON.stringify(data.user)); setUser(data.user); return data.user;
   }
-  const value = useMemo(() => ({ user, loading, login: (body) => authenticate('/auth/login', body), register: (body) => authenticate('/auth/register', body), logout: () => { localStorage.removeItem('citylens.token'); localStorage.removeItem('citylens.user'); setUser(null); } }), [user, loading]);
+  const value = useMemo(() => ({ user, loading, login: (body) => authenticate('/auth/login', body), register: (body) => authenticate('/auth/register', body), setupAdmin: (body) => authenticate('/auth/setup-admin', body), logout: () => { localStorage.removeItem('citylens.token'); localStorage.removeItem('citylens.user'); setUser(null); } }), [user, loading]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 export function useAuth() { return useContext(AuthContext); }
