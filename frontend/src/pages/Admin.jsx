@@ -71,6 +71,7 @@ function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftSt
           <span><Clock3 size={14}/>{formatDate(current.createdAt)}</span>
           <span><ShieldCheck size={14}/>{current.reporterName || current.reportedBy?.name || 'Community member'}</span>
         </div>
+        {current.photoCheck?.checkedAt && <p className={`notice ${current.photoCheck.verdict === 'match' ? '' : 'notice-warn'}`}>AI photo check: {current.photoCheck.verdict}. {current.photoCheck.reason}</p>}
         <div className="admin-detail-map"><CityMap reports={[current]} zoom={15} height="190px" onSelect={() => {}}/></div>
         <div className="admin-detail-section">
           <div className="admin-detail-section-title"><div><p className="eyebrow">Decision support</p><h3>Severity breakdown</h3></div><strong className={`admin-score ${severityTone(current.severity?.level)}`}>{current.severity?.score ?? '—'}<small>/100</small></strong></div>

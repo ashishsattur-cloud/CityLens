@@ -18,5 +18,5 @@ export const assetUrl = (url) => {
 };
 export const fetchReports = async (params = {}) => (await api.get('/reports', { params })).data;
 export const fetchReport = async (id) => (await api.get(`/reports/${id}`)).data;
-export const submitReport = async (payload) => (await api.post('/reports', payload, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
+export const submitReport = async (payload) => (await api.post('/reports', payload, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 })).data;
 export default api;

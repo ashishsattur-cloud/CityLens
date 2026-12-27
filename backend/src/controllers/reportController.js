@@ -4,6 +4,7 @@ import StatusHistory from '../models/StatusHistory.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { nextReferenceId, isValidObjectId } from '../utils/referenceId.js';
 import { normalizeUploadedFiles, deletePhotos } from '../config/uploads.js';
+import { checkPhotos } from '../services/photoCheck.js';
 import { calculateSeverity, scoreReport } from '../services/severity.js';
 
 async function recalculatePriority(reportId) {
@@ -77,11 +78,13 @@ export const createReport = asyncHandler(async (req, res) => {
   if (!['footpath', 'blocked', 'crossing', 'pothole', 'accessibility'].includes(category)) return res.status(400).json({ message: 'Choose a valid issue category.' });
   const location = parsePoint(req.body);
   if (!location.address) return res.status(400).json({ message: 'Street or landmark is required.' });
+  // Must run before the upload step, which removes the local copies.
+  const photoCheck = await checkPhotos(req.files || [], category);
   const photos = await normalizeUploadedFiles(req.files || []);
   if (!photos.length) return res.status(400).json({ message: 'Upload at least one issue photo.' });
   const report = await Report.create({
     referenceId: await nextReferenceId(Report), title: title.trim(), description: description.trim(), category,
-    location, photos, reportedBy: req.user?._id || null, reporterName: req.user?.name || String(req.body.reporterName || 'Community member').trim(),
+    location, photos, photoCheck, reportedBy: req.user?._id || null, reporterName: req.user?.name || String(req.body.reporterName || 'Community member').trim(),
     impactLevel: ['low', 'moderate', 'high', 'critical'].includes(impactLevel) ? impactLevel : 'moderate',
     peopleAffected: Math.max(1, Math.min(1000000, Number(peopleAffected) || 10)),
     criticalLocation: ['none', 'residential', 'market', 'school', 'transit', 'hospital', 'emergency'].includes(criticalLocation) ? criticalLocation : 'none'

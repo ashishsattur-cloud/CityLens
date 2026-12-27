@@ -14,6 +14,11 @@ const reportSchema = new mongoose.Schema({
     ward: { type: String, default: 'Pending assignment', trim: true }
   },
   photos: [{ url: String, publicId: String }],
+  photoCheck: {
+    verdict: { type: String, enum: ['match', 'doubtful', 'unchecked'], default: 'unchecked' },
+    reason: { type: String, default: '' },
+    checkedAt: Date
+  },
   reportedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   reporterName: { type: String, default: 'Community member', trim: true },
   impactLevel: { type: String, enum: ['low', 'moderate', 'high', 'critical'], default: 'moderate' },
