@@ -3,7 +3,7 @@ import Comment from '../models/Comment.js';
 import StatusHistory from '../models/StatusHistory.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { nextReferenceId, isValidObjectId } from '../utils/referenceId.js';
-import { normalizeUploadedFiles } from '../config/uploads.js';
+import { normalizeUploadedFiles, deletePhotos } from '../config/uploads.js';
 import { calculateSeverity, scoreReport } from '../services/severity.js';
 
 async function recalculatePriority(reportId) {
@@ -112,6 +112,7 @@ export const deleteReport = asyncHandler(async (req, res) => {
   if (!report) return res.status(404).json({ message: 'Issue not found.' });
   if (req.user.role !== 'admin' && String(report.reportedBy) !== String(req.user._id)) return res.status(403).json({ message: 'You can only delete your own reports.' });
   await Promise.all([report.deleteOne(), Comment.deleteMany({ report: report._id }), StatusHistory.deleteMany({ report: report._id })]);
+  await deletePhotos(report.photos);
   res.json({ message: 'Report deleted.' });
 });
 
