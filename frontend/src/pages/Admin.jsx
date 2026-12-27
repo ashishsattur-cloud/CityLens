@@ -254,6 +254,6 @@ export default function Admin() {
         </>}
       </div>
     </div>
-    <div className="admin-bottom-note page-wrap"><ShieldCheck size={15}/><span>Severity is calculated from five weighted factors. Use it as decision support alongside the report description, photos and location context.</span></div>
+    <div className="admin-bottom-note page-wrap"><ShieldCheck size={15}/><span>Severity is calculated from six weighted factors. Use it as decision support alongside the report description, photos and location context.</span></div>
   </div>;
 }

@@ -28,7 +28,8 @@ const reportSchema = new mongoose.Schema({
       peopleAffected: { type: Number, default: 0 },
       nearbyReports: { type: Number, default: 0 },
       duration: { type: Number, default: 0 },
-      criticalLocation: { type: Number, default: 0 }
+      criticalLocation: { type: Number, default: 0 },
+      communityConfirmations: { type: Number, default: 0 }
     },
     explanation: [{ factor: String, contribution: Number, detail: String }],
     calculatedAt: Date
