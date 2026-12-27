@@ -5,7 +5,7 @@ import { upload } from '../config/uploads.js';
 const router = Router();
 router.get('/stats', publicStats);
 router.get('/', listReports);
-router.post('/', optionalAuth, upload.array('photos', 3), createReport);
+router.post('/', protect, upload.array('photos', 3), createReport);
 router.get('/mine', protect, myReports);
 router.get('/:id', optionalAuth, getReport);
 router.post('/:id/confirm', protect, confirmReport);

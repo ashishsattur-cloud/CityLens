@@ -17,7 +17,7 @@ export default function Auth({ mode = 'login' }) {
   const navigate = useNavigate();
   const location = useLocation();
   if (loading) return <div className="loading-state">Checking session…</div>;
-  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/account'} replace/>;
+  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : (location.state?.from || '/account')} replace/>;
 
   async function submit(e) {
     e.preventDefault(); setError(''); setBusy(true);
