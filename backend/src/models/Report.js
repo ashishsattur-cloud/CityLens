@@ -19,6 +19,7 @@ const reportSchema = new mongoose.Schema({
     reason: { type: String, default: '' },
     checkedAt: Date
   },
+  hidden: { type: Boolean, default: false },
   reportedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   reporterName: { type: String, default: 'Community member', trim: true },
   impactLevel: { type: String, enum: ['low', 'moderate', 'high', 'critical'], default: 'moderate' },

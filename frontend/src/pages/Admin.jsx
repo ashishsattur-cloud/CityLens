@@ -31,7 +31,7 @@ function IssuePreview({ report, selected, onClick }) {
   const score = report.severity?.score ?? 0;
   return <button type="button" className={`admin-issue-card ${selected ? 'selected' : ''}`} onClick={onClick}>
     <div className="admin-issue-card-top">
-      <span className="admin-reference">{report.referenceId}</span>
+      <span className="admin-reference">{report.referenceId}{report.hidden ? ' · HIDDEN' : ''}</span>
       <SeverityBadge severity={report.severity}/>
     </div>
     <h3>{report.title}</h3>
@@ -45,7 +45,7 @@ function IssuePreview({ report, selected, onClick }) {
   </button>;
 }
 
-function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftStatus, remarks, setRemarks, saving, onSave }) {
+function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftStatus, remarks, setRemarks, saving, onSave, onToggleHidden }) {
   if (!report) return <aside className="admin-detail-panel admin-detail-empty">
     <div className="admin-detail-empty-icon"><ClipboardList size={25}/></div>
     <h3>Select a report</h3>
@@ -99,6 +99,10 @@ function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftSt
           <div className="admin-history">
             {(detail?.history || []).length ? detail.history.slice().reverse().map((item, index) => <div className="admin-history-item" key={item._id || index}><i/><div><strong>{STATUSES[item.newStatus] || item.newStatus}</strong><span>{item.remarks || 'Status updated'} · {formatDate(item.createdAt || item.updatedAt)}</span></div></div>) : <p className="admin-muted">No status changes recorded yet.</p>}
           </div>
+        </div>
+        <div className="admin-detail-section">
+          <p className="eyebrow">Visibility</p><h3>{current.hidden ? 'Hidden from the public' : 'Visible to the public'}</h3>
+          <button type="button" className="button button-light" onClick={onToggleHidden} disabled={saving}>{current.hidden ? 'Unhide report' : 'Hide report'}</button>
         </div>
         <Link className="admin-open-public" to={`/issues/${current.referenceId}`} target="_blank" rel="noreferrer">Open public issue page <ExternalLink size={14}/></Link>
       </div>
@@ -186,6 +190,19 @@ export default function Admin() {
     finally { setSaving(false); }
   }
 
+  async function toggleHidden() {
+    if (!selectedReport) return;
+    const hidden = !selectedReport.hidden;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      await api.patch(`/reports/${selectedReport._id}/visibility`, { hidden });
+      setNotice(`${selectedReport.referenceId} is now ${hidden ? 'hidden' : 'visible'}.`);
+      await load(true);
+      setDetail(await fetchReport(selectedReport.referenceId));
+    } catch (e) { setError(e.message); }
+    finally { setSaving(false); }
+  }
+
   function selectReport(report) {
     setSelectedId(report._id);
     setDraftStatus(report.status);
@@ -247,7 +264,7 @@ export default function Admin() {
                 <div className="admin-queue-head"><span>{filteredReports.length} matching reports</span><span><SlidersHorizontal size={13}/> Select a report to review</span></div>
                 {filteredReports.length ? filteredReports.map((r) => <IssuePreview key={r._id} report={r} selected={r._id === selectedId} onClick={() => selectReport(r)}/>) : <div className="admin-no-results"><Search size={22}/><strong>No matching reports</strong><span>Try changing or clearing your filters.</span><button onClick={resetFilters}>Clear filters</button></div>}
               </div>
-              {selectedReport && <DetailPanel report={selectedReport} detail={detail} loading={detailLoading} onClose={() => setSelectedId('')} draftStatus={draftStatus} setDraftStatus={setDraftStatus} remarks={remarks} setRemarks={setRemarks} saving={saving} onSave={saveStatus}/>}
+              {selectedReport && <DetailPanel report={selectedReport} detail={detail} loading={detailLoading} onClose={() => setSelectedId('')} draftStatus={draftStatus} setDraftStatus={setDraftStatus} remarks={remarks} setRemarks={setRemarks} saving={saving} onSave={saveStatus} onToggleHidden={toggleHidden}/>}
             </div>
           </section>}
 

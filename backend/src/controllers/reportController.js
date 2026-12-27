@@ -32,6 +32,7 @@ async function refreshOpenReportScores() {
   }
 }
 
+const isAdmin = (req) => req.user?.role === 'admin';
 const populate = (query) => query.populate('reportedBy', 'name');
 const parsePoint = (body) => {
   const lat = Number(body.latitude);
@@ -43,7 +44,7 @@ const parsePoint = (body) => {
 export const listReports = asyncHandler(async (req, res) => {
   const { q, category, status, severity, page = 1, limit = 100 } = req.query;
   if (severity) await refreshOpenReportScores();
-  const filter = {};
+  const filter = isAdmin(req) ? {} : { hidden: { $ne: true } };
   if (category) filter.category = category;
   if (status) filter.status = status;
   if (severity) filter['severity.level'] = severity;
@@ -61,7 +62,8 @@ function escapeRegex(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'
 
 export const getReport = asyncHandler(async (req, res) => {
   const report = await populate(Report.findOne({ $or: [{ _id: isValidObjectId(req.params.id) ? req.params.id : null }, { referenceId: req.params.id }] }));
-  if (!report) return res.status(404).json({ message: 'Issue not found.' });
+  const isOwner = Boolean(req.user && report?.reportedBy && String(report.reportedBy._id) === String(req.user._id));
+  if (!report || (report.hidden && !isAdmin(req) && !isOwner)) return res.status(404).json({ message: 'Issue not found.' });
   report.severity = calculateSeverity(report, report.severity?.nearbyReportsCount || 0);
   const confirmedByMe = Boolean(req.user?._id && report.confirmedBy?.some((id) => String(id) === String(req.user._id)));
   const [comments, history] = await Promise.all([
@@ -122,6 +124,7 @@ export const deleteReport = asyncHandler(async (req, res) => {
 export const addComment = asyncHandler(async (req, res) => {
   const report = await Report.findById(req.params.id);
   if (!report) return res.status(404).json({ message: 'Issue not found.' });
+  if (report.hidden && !isAdmin(req)) return res.status(404).json({ message: 'Issue not found.' });
   const message = String(req.body.message || '').trim();
   if (message.length < 2) return res.status(400).json({ message: 'Comment is too short.' });
   const comment = await Comment.create({ report: report._id, user: req.user?._id || null, authorName: req.user?.name || 'Community member', message });
@@ -132,6 +135,7 @@ export const addComment = asyncHandler(async (req, res) => {
 export const confirmReport = asyncHandler(async (req, res) => {
   const report = await Report.findById(req.params.id);
   if (!report) return res.status(404).json({ message: 'Issue not found.' });
+  if (report.hidden) return res.status(404).json({ message: 'Issue not found.' });
   if (['resolved', 'rejected'].includes(report.status)) return res.status(400).json({ message: 'Closed issues cannot receive new confirmations.' });
   const alreadyConfirmed = report.confirmedBy?.some((id) => String(id) === String(req.user._id));
   if (alreadyConfirmed) return res.status(409).json({ message: 'You have already confirmed this issue.' });
@@ -188,11 +192,19 @@ export const dashboardStats = asyncHandler(async (_req, res) => {
 export const publicStats = asyncHandler(async (_req, res) => {
   await refreshOpenReportScores();
   const [total, grouped] = await Promise.all([
-    Report.countDocuments(),
-    Report.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }])
+    Report.countDocuments({ hidden: { $ne: true } }),
+    Report.aggregate([{ $match: { hidden: { $ne: true } } }, { $group: { _id: '$status', count: { $sum: 1 } } }])
   ]);
   const statusCounts = Object.fromEntries(grouped.map((g) => [g._id, g.count]));
-  const highSeverity = await Report.countDocuments({ 'severity.score': { $gte: 50 }, status: { $nin: ['resolved', 'rejected'] } });
-  const localities = await Report.distinct('location.locality');
+  const highSeverity = await Report.countDocuments({ 'severity.score': { $gte: 50 }, status: { $nin: ['resolved', 'rejected'] }, hidden: { $ne: true } });
+  const localities = await Report.distinct('location.locality', { hidden: { $ne: true } });
   res.json({ stats: { total, reported: statusCounts.reported || 0, inProgress: statusCounts.in_progress || 0, resolved: statusCounts.resolved || 0, highSeverity, localities: localities.length } });
+});
+
+export const setVisibility = asyncHandler(async (req, res) => {
+  const { hidden } = req.body;
+  if (typeof hidden !== 'boolean') return res.status(400).json({ message: 'hidden must be true or false.' });
+  const report = await Report.findByIdAndUpdate(req.params.id, { $set: { hidden } }, { new: true, timestamps: false });
+  if (!report) return res.status(404).json({ message: 'Issue not found.' });
+  res.json({ report });
 });

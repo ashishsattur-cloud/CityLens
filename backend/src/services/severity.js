@@ -65,6 +65,7 @@ export async function scoreReport(report, ReportModel) {
   if (Array.isArray(coords) && coords.length === 2 && coords.every(Number.isFinite)) {
     nearbyCount = await ReportModel.countDocuments({
       _id: { $ne: report._id },
+      hidden: { $ne: true },
       createdAt: { $gte: new Date(Date.now() - 30 * 86400000) },
       location: { $geoWithin: { $centerSphere: [coords, 500 / 6378100] } }
     });
