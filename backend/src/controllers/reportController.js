@@ -31,7 +31,7 @@ async function refreshOpenReportScores() {
   }
 }
 
-const populate = (query) => query.populate('reportedBy', 'name email');
+const populate = (query) => query.populate('reportedBy', 'name');
 const parsePoint = (body) => {
   const lat = Number(body.latitude);
   const lng = Number(body.longitude);
