@@ -20,6 +20,7 @@ const TABS = [
 const STATUS_OPTIONS = Object.entries(STATUSES);
 // A report is flagged for escalation once it crosses either limit.
 const needsEscalation = (r) => !r.escalatedAt && !r.hidden && !['resolved', 'rejected'].includes(r.status) && (Number(r.severity?.score || 0) >= 75 || Number(r.supporters || 0) >= 10);
+const isDoubtful = (r) => r.photoCheck?.verdict === 'doubtful';
 const EMPTY_STATS = { total: 0, reported: 0, inProgress: 0, resolved: 0, highSeverity: 0 };
 
 function StatCard({ icon: Icon, label, value, note, tone = '' }) {
@@ -34,6 +35,7 @@ function IssuePreview({ report, selected, onClick }) {
   return <button type="button" className={`admin-issue-card ${selected ? 'selected' : ''}`} onClick={onClick}>
     <div className="admin-issue-card-top">
       <span className="admin-reference">{report.referenceId}{report.hidden ? ' · HIDDEN' : ''}{needsEscalation(report) ? ' · ESCALATE' : ''}{report.escalatedAt ? ' · SENT' : ''}</span>
+      {isDoubtful(report) && <span className="admin-doubtful-badge">⚠ Doubtful photo</span>}
       <SeverityBadge severity={report.severity}/>
     </div>
     <h3>{report.title}</h3>
@@ -73,7 +75,7 @@ function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftSt
           <span><Clock3 size={14}/>{formatDate(current.createdAt)}</span>
           <span><ShieldCheck size={14}/>{current.reporterName || current.reportedBy?.name || 'Community member'}</span>
         </div>
-        {current.photoCheck?.checkedAt && <p className={`notice ${current.photoCheck.verdict === 'match' ? '' : 'notice-warn'}`}>AI photo check: {current.photoCheck.verdict}. {current.photoCheck.reason}</p>}
+        {current.photoCheck?.checkedAt && <p className={`admin-photo-check ${isDoubtful(current) ? 'is-doubtful' : ''}`}>AI photo check: {current.photoCheck.verdict}. {current.photoCheck.reason}</p>}
         <div className="admin-detail-map"><CityMap reports={[current]} zoom={15} height="190px" onSelect={() => {}}/></div>
         <div className="admin-detail-section">
           <div className="admin-detail-section-title"><div><p className="eyebrow">Decision support</p><h3>Severity breakdown</h3></div><strong className={`admin-score ${severityTone(current.severity?.level)}`}>{current.severity?.score ?? '—'}<small>/100</small></strong></div>
@@ -163,6 +165,7 @@ export default function Admin() {
     return () => { live = false; };
   }, [selectedId]);
 
+  const doubtfulReports = reports.filter((r) => isDoubtful(r) && !r.hidden && !['resolved', 'rejected'].includes(r.status));
   const filteredReports = useMemo(() => {
     const term = query.trim().toLowerCase();
     const list = reports.filter((r) => {
@@ -240,6 +243,10 @@ export default function Admin() {
         </div>
       </div>
       {error && <div className="admin-alert admin-alert-error"><CircleAlert size={16}/><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss error"><X size={14}/></button></div>}
+      {doubtfulReports.length > 0 && <div className="admin-doubtful-banner" role="alert">
+        <strong>⚠ {doubtfulReports.length} open report(s) with a doubtful photo</strong>
+        {doubtfulReports.map((r) => <button type="button" key={r._id} onClick={() => selectReport(r)}>{r.referenceId}</button>)}
+      </div>}
       {notice && <div className="admin-alert admin-alert-success"><CheckCircle2 size={16}/><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Dismiss message"><X size={14}/></button></div>}
       <div className="admin-stat-grid admin-stat-grid-new">
         <StatCard icon={ClipboardList} label="Total reports" value={stats.total} note="All recorded community issues"/>

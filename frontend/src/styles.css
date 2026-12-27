@@ -255,3 +255,10 @@ body{background:#f5f8f6;color:#172b27}
 .sort-control{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 18px;color:#75867d;font-size:10px;border-bottom:1px solid #edf2ee}
 .sort-control select{max-width:170px;border:1px solid #dce8e0;border-radius:8px;background:#fff;color:#315246;padding:7px 9px;font-size:10px;outline:0}
 .issue-row-supporters{display:inline-flex;align-items:center;gap:4px;color:#28765e;font-size:10px;font-weight:600}
+
+/* AI photo check warnings in the admin console */
+.admin-doubtful-badge { display: inline-block; width: fit-content; padding: 2px 8px; border-radius: 999px; background: #b42318; color: #fff; font-size: 12px; font-weight: 700; }
+.admin-doubtful-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; padding: 12px 16px; border: 2px solid #b42318; border-radius: 10px; background: #fef3f2; color: #7a271a; }
+.admin-doubtful-banner button { padding: 4px 10px; border: 1px solid #b42318; border-radius: 6px; background: #fff; color: #7a271a; cursor: pointer; }
+.admin-photo-check { margin: 12px 0; padding: 10px 14px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; color: #344054; }
+.admin-photo-check.is-doubtful { border: 2px solid #b42318; background: #fef3f2; color: #7a271a; font-weight: 700; }
