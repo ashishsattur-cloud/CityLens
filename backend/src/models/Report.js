@@ -15,7 +15,7 @@ const reportSchema = new mongoose.Schema({
   },
   photos: [{ url: String, publicId: String }],
   photoCheck: {
-    verdict: { type: String, enum: ['match', 'doubtful', 'unchecked'], default: 'unchecked' },
+    verdict: { type: String, enum: ['match', 'doubtful', 'unchecked', 'approved'], default: 'unchecked' },
     reason: { type: String, default: '' },
     checkedAt: Date
   },

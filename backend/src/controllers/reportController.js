@@ -58,7 +58,7 @@ export async function autoEscalate(report) {
   if (process.env.AUTO_ESCALATE !== 'true') return;
   if (Number(report.severity?.score || 0) < 75 && Number(report.supporters || 0) < 10) return;
   try {
-    await claimAndSend(report._id, { 'photoCheck.verdict': 'match' }, null, 'Alert sent automatically to the concerned authority.');
+    await claimAndSend(report._id, { 'photoCheck.verdict': { $in: ['match', 'approved'] } }, null, 'Alert sent automatically to the concerned authority.');
   } catch (error) {
     console.error(`Automatic alert failed for ${report.referenceId}:`, error.message);
   }
@@ -245,5 +245,16 @@ export const setVisibility = asyncHandler(async (req, res) => {
 export const escalateReport = asyncHandler(async (req, res) => {
   const report = await claimAndSend(req.params.id, {}, req.user._id, 'Alert sent to the concerned authority.');
   if (!report) return res.status(409).json({ message: 'This report was already sent, or is hidden or closed.' });
+  res.json({ report });
+});
+
+// An admin looked at a doubtful photo and found it acceptable.
+export const approvePhoto = asyncHandler(async (req, res) => {
+  const report = await Report.findOneAndUpdate(
+    { _id: req.params.id, 'photoCheck.verdict': 'doubtful' },
+    { $set: { 'photoCheck.verdict': 'approved' } },
+    { new: true, timestamps: false }
+  );
+  if (!report) return res.status(409).json({ message: 'This report has no doubtful photo to approve.' });
   res.json({ report });
 });

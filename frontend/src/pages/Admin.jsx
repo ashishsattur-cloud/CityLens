@@ -49,7 +49,7 @@ function IssuePreview({ report, selected, onClick }) {
   </button>;
 }
 
-function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftStatus, remarks, setRemarks, saving, onSave, onToggleHidden, onEscalate }) {
+function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftStatus, remarks, setRemarks, saving, onSave, onToggleHidden, onEscalate, onApprovePhoto }) {
   if (!report) return <aside className="admin-detail-panel admin-detail-empty">
     <div className="admin-detail-empty-icon"><ClipboardList size={25}/></div>
     <h3>Select a report</h3>
@@ -76,6 +76,7 @@ function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftSt
           <span><ShieldCheck size={14}/>{current.reporterName || current.reportedBy?.name || 'Community member'}</span>
         </div>
         {current.photoCheck?.checkedAt && <p className={`admin-photo-check ${isDoubtful(current) ? 'is-doubtful' : ''}`}>AI photo check: {current.photoCheck.verdict}. {current.photoCheck.reason}</p>}
+        {isDoubtful(current) && <button type="button" className="button button-light" onClick={onApprovePhoto} disabled={saving}>Mark photo as OK</button>}
         <div className="admin-detail-map"><CityMap reports={[current]} zoom={15} height="190px" onSelect={() => {}}/></div>
         <div className="admin-detail-section">
           <div className="admin-detail-section-title"><div><p className="eyebrow">Decision support</p><h3>Severity breakdown</h3></div><strong className={`admin-score ${severityTone(current.severity?.level)}`}>{current.severity?.score ?? '—'}<small>/100</small></strong></div>
@@ -224,6 +225,18 @@ export default function Admin() {
     finally { setSaving(false); }
   }
 
+  async function approvePhoto() {
+    if (!selectedReport) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      await api.patch(`/reports/${selectedReport._id}/photo-approval`);
+      setNotice(`${selectedReport.referenceId}: photo marked as OK.`);
+      await load(true);
+      setDetail(await fetchReport(selectedReport.referenceId));
+    } catch (e) { setError(e.message); }
+    finally { setSaving(false); }
+  }
+
   function selectReport(report) {
     setSelectedId(report._id);
     setDraftStatus(report.status);
@@ -289,7 +302,7 @@ export default function Admin() {
                 <div className="admin-queue-head"><span>{filteredReports.length} matching reports</span><span><SlidersHorizontal size={13}/> Select a report to review</span></div>
                 {filteredReports.length ? filteredReports.map((r) => <IssuePreview key={r._id} report={r} selected={r._id === selectedId} onClick={() => selectReport(r)}/>) : <div className="admin-no-results"><Search size={22}/><strong>No matching reports</strong><span>Try changing or clearing your filters.</span><button onClick={resetFilters}>Clear filters</button></div>}
               </div>
-              {selectedReport && <DetailPanel report={selectedReport} detail={detail} loading={detailLoading} onClose={() => setSelectedId('')} draftStatus={draftStatus} setDraftStatus={setDraftStatus} remarks={remarks} setRemarks={setRemarks} saving={saving} onSave={saveStatus} onToggleHidden={toggleHidden} onEscalate={escalate}/>}
+              {selectedReport && <DetailPanel report={selectedReport} detail={detail} loading={detailLoading} onClose={() => setSelectedId('')} draftStatus={draftStatus} setDraftStatus={setDraftStatus} remarks={remarks} setRemarks={setRemarks} saving={saving} onSave={saveStatus} onToggleHidden={toggleHidden} onEscalate={escalate} onApprovePhoto={approvePhoto}/>}
             </div>
           </section>}
 
