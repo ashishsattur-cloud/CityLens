@@ -5,6 +5,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { nextReferenceId, isValidObjectId } from '../utils/referenceId.js';
 import { normalizeUploadedFiles, deletePhotos } from '../config/uploads.js';
 import { checkPhotos } from '../services/photoCheck.js';
+import { sendAuthorityAlert } from '../services/mailer.js';
 import { calculateSeverity, scoreReport } from '../services/severity.js';
 
 async function recalculatePriority(reportId) {
@@ -206,5 +207,24 @@ export const setVisibility = asyncHandler(async (req, res) => {
   if (typeof hidden !== 'boolean') return res.status(400).json({ message: 'hidden must be true or false.' });
   const report = await Report.findByIdAndUpdate(req.params.id, { $set: { hidden } }, { new: true, timestamps: false });
   if (!report) return res.status(404).json({ message: 'Issue not found.' });
+  res.json({ report });
+});
+
+export const escalateReport = asyncHandler(async (req, res) => {
+  // Claim the report first, so a double click cannot send two emails.
+  const report = await Report.findOneAndUpdate(
+    { _id: req.params.id, escalatedAt: null, hidden: { $ne: true }, status: { $nin: ['resolved', 'rejected'] } },
+    { $set: { escalatedAt: new Date() } },
+    { new: true, timestamps: false }
+  );
+  if (!report) return res.status(409).json({ message: 'This report was already sent, or is hidden or closed.' });
+  report.severity = calculateSeverity(report, report.severity?.nearbyReportsCount || 0);
+  try {
+    await sendAuthorityAlert(report);
+  } catch (error) {
+    await Report.updateOne({ _id: report._id }, { $set: { escalatedAt: null } }, { timestamps: false });
+    throw error;
+  }
+  await StatusHistory.create({ report: report._id, previousStatus: report.status, newStatus: report.status, updatedBy: req.user._id, remarks: 'Alert sent to the concerned authority.' });
   res.json({ report });
 });

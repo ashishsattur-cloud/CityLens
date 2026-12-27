@@ -20,6 +20,7 @@ const reportSchema = new mongoose.Schema({
     checkedAt: Date
   },
   hidden: { type: Boolean, default: false },
+  escalatedAt: { type: Date, default: null },
   reportedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   reporterName: { type: String, default: 'Community member', trim: true },
   impactLevel: { type: String, enum: ['low', 'moderate', 'high', 'critical'], default: 'moderate' },

@@ -18,6 +18,8 @@ const TABS = [
 ];
 
 const STATUS_OPTIONS = Object.entries(STATUSES);
+// A report is flagged for escalation once it crosses either limit.
+const needsEscalation = (r) => !r.escalatedAt && !r.hidden && !['resolved', 'rejected'].includes(r.status) && (Number(r.severity?.score || 0) >= 75 || Number(r.supporters || 0) >= 10);
 const EMPTY_STATS = { total: 0, reported: 0, inProgress: 0, resolved: 0, highSeverity: 0 };
 
 function StatCard({ icon: Icon, label, value, note, tone = '' }) {
@@ -31,7 +33,7 @@ function IssuePreview({ report, selected, onClick }) {
   const score = report.severity?.score ?? 0;
   return <button type="button" className={`admin-issue-card ${selected ? 'selected' : ''}`} onClick={onClick}>
     <div className="admin-issue-card-top">
-      <span className="admin-reference">{report.referenceId}{report.hidden ? ' · HIDDEN' : ''}</span>
+      <span className="admin-reference">{report.referenceId}{report.hidden ? ' · HIDDEN' : ''}{needsEscalation(report) ? ' · ESCALATE' : ''}{report.escalatedAt ? ' · SENT' : ''}</span>
       <SeverityBadge severity={report.severity}/>
     </div>
     <h3>{report.title}</h3>
@@ -45,7 +47,7 @@ function IssuePreview({ report, selected, onClick }) {
   </button>;
 }
 
-function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftStatus, remarks, setRemarks, saving, onSave, onToggleHidden }) {
+function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftStatus, remarks, setRemarks, saving, onSave, onToggleHidden, onEscalate }) {
   if (!report) return <aside className="admin-detail-panel admin-detail-empty">
     <div className="admin-detail-empty-icon"><ClipboardList size={25}/></div>
     <h3>Select a report</h3>
@@ -103,6 +105,10 @@ function DetailPanel({ report, detail, loading, onClose, draftStatus, setDraftSt
         <div className="admin-detail-section">
           <p className="eyebrow">Visibility</p><h3>{current.hidden ? 'Hidden from the public' : 'Visible to the public'}</h3>
           <button type="button" className="button button-light" onClick={onToggleHidden} disabled={saving}>{current.hidden ? 'Unhide report' : 'Hide report'}</button>
+        </div>
+        <div className="admin-detail-section">
+          <p className="eyebrow">Escalation</p><h3>{current.escalatedAt ? `Sent on ${formatDate(current.escalatedAt)}` : needsEscalation(current) ? 'Ready to escalate' : 'Not sent'}</h3>
+          <button type="button" className="button button-dark" onClick={onEscalate} disabled={saving || Boolean(current.escalatedAt) || current.hidden || ['resolved', 'rejected'].includes(current.status)}>Send to authority</button>
         </div>
         <Link className="admin-open-public" to={`/issues/${current.referenceId}`} target="_blank" rel="noreferrer">Open public issue page <ExternalLink size={14}/></Link>
       </div>
@@ -203,6 +209,18 @@ export default function Admin() {
     finally { setSaving(false); }
   }
 
+  async function escalate() {
+    if (!selectedReport || !window.confirm(`Email ${selectedReport.referenceId} to the authority?`)) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      await api.post(`/reports/${selectedReport._id}/escalate`);
+      setNotice(`${selectedReport.referenceId} sent to the authority.`);
+      await load(true);
+      setDetail(await fetchReport(selectedReport.referenceId));
+    } catch (e) { setError(e.message); }
+    finally { setSaving(false); }
+  }
+
   function selectReport(report) {
     setSelectedId(report._id);
     setDraftStatus(report.status);
@@ -264,7 +282,7 @@ export default function Admin() {
                 <div className="admin-queue-head"><span>{filteredReports.length} matching reports</span><span><SlidersHorizontal size={13}/> Select a report to review</span></div>
                 {filteredReports.length ? filteredReports.map((r) => <IssuePreview key={r._id} report={r} selected={r._id === selectedId} onClick={() => selectReport(r)}/>) : <div className="admin-no-results"><Search size={22}/><strong>No matching reports</strong><span>Try changing or clearing your filters.</span><button onClick={resetFilters}>Clear filters</button></div>}
               </div>
-              {selectedReport && <DetailPanel report={selectedReport} detail={detail} loading={detailLoading} onClose={() => setSelectedId('')} draftStatus={draftStatus} setDraftStatus={setDraftStatus} remarks={remarks} setRemarks={setRemarks} saving={saving} onSave={saveStatus} onToggleHidden={toggleHidden}/>}
+              {selectedReport && <DetailPanel report={selectedReport} detail={detail} loading={detailLoading} onClose={() => setSelectedId('')} draftStatus={draftStatus} setDraftStatus={setDraftStatus} remarks={remarks} setRemarks={setRemarks} saving={saving} onSave={saveStatus} onToggleHidden={toggleHidden} onEscalate={escalate}/>}
             </div>
           </section>}
 

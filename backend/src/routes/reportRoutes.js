@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { addComment, confirmReport, createReport, deleteReport, getReport, listReports, myReports, publicStats, setVisibility, updateReport, updateStatus, withdrawConfirmation } from '../controllers/reportController.js';
+import { addComment, confirmReport, createReport, deleteReport, getReport, listReports, myReports, publicStats, setVisibility, escalateReport, updateReport, updateStatus, withdrawConfirmation } from '../controllers/reportController.js';
 import { adminOnly, optionalAuth, protect } from '../middleware/auth.js';
 import { upload } from '../config/uploads.js';
 const router = Router();
@@ -14,5 +14,6 @@ router.post('/:id/comments', optionalAuth, addComment);
 router.put('/:id', protect, updateReport);
 router.delete('/:id', protect, deleteReport);
 router.patch('/:id/visibility', protect, adminOnly, setVisibility);
+router.post('/:id/escalate', protect, adminOnly, escalateReport);
 router.patch('/:id/status', protect, adminOnly, updateStatus);
 export default router;
