@@ -34,6 +34,36 @@ async function refreshOpenReportScores() {
 }
 
 const isAdmin = (req) => req.user?.role === 'admin';
+// Claims the report before sending, so two requests cannot send two emails.
+async function claimAndSend(reportId, extraFilter, updatedBy, remarks) {
+  const report = await Report.findOneAndUpdate(
+    { _id: reportId, escalatedAt: null, hidden: { $ne: true }, status: { $nin: ['resolved', 'rejected'] }, ...extraFilter },
+    { $set: { escalatedAt: new Date() } },
+    { new: true, timestamps: false }
+  );
+  if (!report) return null;
+  report.severity = calculateSeverity(report, report.severity?.nearbyReportsCount || 0);
+  try {
+    await sendAuthorityAlert(report);
+  } catch (error) {
+    await Report.updateOne({ _id: report._id }, { $set: { escalatedAt: null } }, { timestamps: false });
+    throw error;
+  }
+  await StatusHistory.create({ report: report._id, previousStatus: report.status, newStatus: report.status, updatedBy, remarks });
+  return report;
+}
+
+// Runs in the background: a mail problem must not fail a submission or confirmation.
+export async function autoEscalate(report) {
+  if (process.env.AUTO_ESCALATE !== 'true') return;
+  if (Number(report.severity?.score || 0) < 75 && Number(report.supporters || 0) < 10) return;
+  try {
+    await claimAndSend(report._id, { 'photoCheck.verdict': 'match' }, null, 'Alert sent automatically to the concerned authority.');
+  } catch (error) {
+    console.error(`Automatic alert failed for ${report.referenceId}:`, error.message);
+  }
+}
+
 const populate = (query) => query.populate('reportedBy', 'name');
 const parsePoint = (body) => {
   const lat = Number(body.latitude);
@@ -95,6 +125,7 @@ export const createReport = asyncHandler(async (req, res) => {
   await scoreReport(report, Report);
   await report.save();
   await StatusHistory.create({ report: report._id, previousStatus: 'new', newStatus: 'reported', updatedBy: req.user?._id || null, remarks: 'Issue submitted.' });
+  autoEscalate(report);
   res.status(201).json({ report });
 });
 
@@ -147,6 +178,7 @@ export const confirmReport = asyncHandler(async (req, res) => {
   );
   if (!updated) return res.status(409).json({ message: 'You have already confirmed this issue.' });
   const current = await recalculatePriority(updated._id);
+  autoEscalate(current);
   res.json({ confirmations: current.supporters, confirmedByMe: true, lastConfirmedAt: current.lastConfirmedAt, severity: current.severity });
 });
 
@@ -211,20 +243,7 @@ export const setVisibility = asyncHandler(async (req, res) => {
 });
 
 export const escalateReport = asyncHandler(async (req, res) => {
-  // Claim the report first, so a double click cannot send two emails.
-  const report = await Report.findOneAndUpdate(
-    { _id: req.params.id, escalatedAt: null, hidden: { $ne: true }, status: { $nin: ['resolved', 'rejected'] } },
-    { $set: { escalatedAt: new Date() } },
-    { new: true, timestamps: false }
-  );
+  const report = await claimAndSend(req.params.id, {}, req.user._id, 'Alert sent to the concerned authority.');
   if (!report) return res.status(409).json({ message: 'This report was already sent, or is hidden or closed.' });
-  report.severity = calculateSeverity(report, report.severity?.nearbyReportsCount || 0);
-  try {
-    await sendAuthorityAlert(report);
-  } catch (error) {
-    await Report.updateOne({ _id: report._id }, { $set: { escalatedAt: null } }, { timestamps: false });
-    throw error;
-  }
-  await StatusHistory.create({ report: report._id, previousStatus: report.status, newStatus: report.status, updatedBy: req.user._id, remarks: 'Alert sent to the concerned authority.' });
   res.json({ report });
 });
